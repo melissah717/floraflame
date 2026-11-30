@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/learn/the-knowledge/:slug*", destination: "/learn", permanent: true },
       { source: "/merch", destination: "/", permanent: true },
+      // The lab-result PDFs were taken down with the strain index; Google
+      // and anyone who bookmarked one still ask for them. Send them to the
+      // strains page rather than a 404.
+      { source: "/lab-reports/:path*", destination: "/strains", permanent: true },
       { source: "/admin/posts/:path*", destination: "/admin", permanent: false },
     ];
   },
