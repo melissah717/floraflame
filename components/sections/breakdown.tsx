@@ -1,6 +1,13 @@
 "use client"
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react"
 import Image from "next/image"
 import {
   motion,
@@ -28,6 +35,7 @@ import {
 } from "lucide-react"
 import { RGB } from "@/lib/spectrum"
 import { cn } from "@/lib/utils"
+import { TerpeneIndex } from "@/components/sections/terpene-index"
 
 /**
  * "Know What You're Smoking" — one continuous scrollytelling infographic,
@@ -36,10 +44,12 @@ import { cn } from "@/lib/utils"
  * rows that reveal and drift at their own depth as a single scroll tracker
  * advances. Content is fixed/educational, not per-batch data.
  *
- * Two chapters, each its own "flash sheet" catalog page, each with a
- * bespoke visual centerpiece:
- *   1. Cannabinoids & Terpenes — a terpene wheel (proportioned donut)
- *   2. Plant Anatomy           — a bud diagram with leader lines
+ * Two chapters, each its own "flash sheet" catalog page:
+ *   1. Cannabinoids & Terpenes — a full-width type index (terpene-index.tsx),
+ *      which runs on its own per-row scroll and takes no part in the beats
+ *      below. Its items stay in CHAPTERS so chapter 2's beat timings, which
+ *      are counted across the whole list, do not shift.
+ *   2. Plant Anatomy           — a bud photo that zooms to each part
  * (A third, "How You Take It", was removed. ConsumptionVisual and the
  * `stat` item field it used are still here, unused, in case it returns.)
  *
@@ -82,6 +92,8 @@ type Item = {
   body: string
   icon: LucideIcon
   accent?: string
+  /** Aroma words set beside the name in the chapter 1 type index. */
+  notes?: string[]
   /** Terpene wheel share, chapter 1 only — shares among wheel items sum to 100. */
   pct?: number
   /** Onset/duration comparison bars, chapter 3 only. */
@@ -112,7 +124,8 @@ const CHAPTERS: Chapter[] = [
       {
         n: "03",
         title: "Myrcene",
-        body: "Musky, earthy, and lightly fruity. One of the most common cannabis terpenes, often associated with heavier aromatic profiles.",
+        notes: ["Musky", "Earthy", "Fruity"],
+        body: "One of the most common cannabis terpenes, often associated with heavier aromatic profiles.",
         icon: Leaf,
         accent: RGB.slate,
         pct: 35,
@@ -120,7 +133,8 @@ const CHAPTERS: Chapter[] = [
       {
         n: "04",
         title: "Caryophyllene",
-        body: "Spicy, woody, and peppery. Also found in black pepper and cloves, which is where that warm bite in the aroma comes from.",
+        notes: ["Spicy", "Woody", "Peppery"],
+        body: "Also found in black pepper and cloves, which is where that warm bite in the aroma comes from.",
         icon: Zap,
         accent: RGB.red,
         pct: 25,
@@ -128,7 +142,8 @@ const CHAPTERS: Chapter[] = [
       {
         n: "05",
         title: "Limonene",
-        body: "Citrus-forward, lemon-orange aroma with a sweeter flavor impression. Common in brighter, fruitier cultivars.",
+        notes: ["Citrus", "Lemon", "Orange"],
+        body: "A sweeter flavor impression. Common in brighter, fruitier cultivars.",
         icon: Citrus,
         accent: RGB.hybrid,
         pct: 22,
@@ -136,7 +151,8 @@ const CHAPTERS: Chapter[] = [
       {
         n: "06",
         title: "Pinene",
-        body: "Piney and resinous with a sharp, woody edge. One of the better-known conifer-like terpenes in cannabis.",
+        notes: ["Piney", "Resinous", "Woody"],
+        body: "One of the better-known conifer-like terpenes in cannabis.",
         icon: TreePine,
         accent: RGB.sativa,
         pct: 18,
@@ -144,42 +160,48 @@ const CHAPTERS: Chapter[] = [
       {
         n: "07",
         title: "Linalool",
-        body: "Floral and lavender-like with a lightly spicy finish. The same aromatic found in lavender and many flowering herbs.",
+        notes: ["Floral", "Lavender", "Spicy"],
+        body: "The same aromatic found in lavender and many flowering herbs.",
         icon: Flower2,
         accent: RGB.indica,
       },
       {
         n: "08",
         title: "Humulene",
-        body: "Earthy, woody, and slightly hoppy-bitter. A sesquiterpene also found in hops, where it gives beer some of its herbal edge.",
+        notes: ["Earthy", "Woody", "Hoppy"],
+        body: "A sesquiterpene also found in hops, where it gives beer some of its herbal edge.",
         icon: Leaf,
         accent: RGB.slate,
       },
       {
         n: "09",
         title: "Terpinolene",
-        body: "Floral, herbal, and citrusy with a mildly bitter edge. Less common in cannabis than the big headliners.",
+        notes: ["Floral", "Herbal", "Citrusy"],
+        body: "A mildly bitter edge. Less common in cannabis than the big headliners.",
         icon: Cloud,
         accent: RGB.indica,
       },
       {
         n: "10",
         title: "Ocimene",
-        body: "Sweet, herbal, and slightly fruity-woody. Part of the brighter green side of cannabis aroma chemistry.",
+        notes: ["Sweet", "Herbal", "Fruity"],
+        body: "Part of the brighter green side of cannabis aroma chemistry.",
         icon: Feather,
         accent: RGB.hybrid,
       },
       {
         n: "11",
         title: "Bisabolol",
-        body: "Sweet and floral with a soft, mildly bitter flavor impression. Also known from chamomile-like aromatics.",
+        notes: ["Sweet", "Floral", "Soft"],
+        body: "A soft, mildly bitter flavor impression. Also known from chamomile-like aromatics.",
         icon: Droplet,
         accent: RGB.indica,
       },
       {
         n: "12",
         title: "Nerolidol",
-        body: "Woody and citrusy with a subtle bitter finish. Also found in jasmine, ginger, and tea tree.",
+        notes: ["Woody", "Citrusy", "Bitter"],
+        body: "A subtle bitter finish. Also found in jasmine, ginger, and tea tree.",
         icon: TreePine,
         accent: RGB.slate,
       },
@@ -345,6 +367,20 @@ export function Breakdown() {
     offset: ["start 100%", "end start"],
   })
 
+  // Plant Anatomy's beats are slices of bodyProgress, which made its
+  // timing depend on how tall chapter 1 happened to be: when the terpene
+  // list became a compact index, the anatomy title and rows started
+  // revealing a screen late. So that chapter is tracked on its own frame
+  // instead, and the result is mapped onto the stretch of the beat range
+  // its windows sit in (title at ~0.52, last row done by ~0.8). Its timing
+  // now follows its own position on screen and nothing above it.
+  const anatomyRef = useRef<HTMLDivElement>(null)
+  const { scrollYProgress: anatomyLocal } = useScroll({
+    target: anatomyRef,
+    offset: ["start end", "end start"],
+  })
+  const anatomyProgress = useTransform(anatomyLocal, [0, 1], [0.494, 1.009])
+
   const titleY = useTransform(
     headProgress,
     [0, 0.52, 0.82, 1],
@@ -422,28 +458,8 @@ export function Breakdown() {
         </div>
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="relative order-2 pb-3 lg:order-1 lg:w-72 lg:shrink-0">
-            <div className="flex items-center gap-3 text-xs tracking-[0.08em] text-neutral-300">
-              <span className="tabular-nums">—</span>
-              <span className="h-px w-8 bg-neutral-700" />
-              <span>The Breakdown</span>
-            </div>
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-neutral-700 bg-neutral-900/80 px-3 py-1 text-[13px] tracking-[0.14em] text-neutral-300 backdrop-blur-sm">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: RGB.indica }}
-              />
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: RGB.hybrid }}
-              />
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: RGB.sativa }}
-              />
-              <span>Effects decoded</span>
-            </div>
-            <p className="mt-5 text-base leading-relaxed text-neutral-200">
-              Terpenes, trichomes, how you actually take it. Poke around
+            <p className="text-base leading-relaxed text-neutral-200">
+              Terpenes, trichomes and where they come from. Poke around
               below and watch how it all clicks together.
             </p>
           </div>
@@ -583,6 +599,7 @@ export function Breakdown() {
               end: span.end,
             }
             const itemWindows = CHAPTER_ITEM_WINDOWS[chapterIndex]
+            const progress = chapterIndex === 1 ? anatomyProgress : bodyProgress
             // Chapter 1's own height grew a lot to keep the graphic pinned
             // through the last item (see the grid's lg:min-h below), which
             // slows how fast shared scroll progress advances per pixel for
@@ -609,25 +626,13 @@ export function Breakdown() {
                   : { chapter: chapterIndex, index }
               )
             const visual =
-              chapterIndex === 0 ? (
-                <TerpeneStackVisual
-                  items={chapter.items}
-                  windows={itemWindows}
-                  span={visualSpan}
-                  progress={bodyProgress}
-                  disabled={!!reduce}
-                  activeIndex={activeIndex}
-                  onHover={onHover}
-                  onLeave={onLeave}
-                  onSelect={onSelect}
-                />
-              ) : chapterIndex === 1 ? (
+              chapterIndex === 0 ? null : chapterIndex === 1 ? (
                 <AnatomyVisual
                   items={chapter.items}
                   windows={itemWindows}
                   accent={chapter.accent}
                   span={visualSpan}
-                  progress={bodyProgress}
+                  progress={progress}
                   disabled={!!reduce}
                   activeIndex={activeIndex}
                   hoverIndex={hoverIndex}
@@ -641,7 +646,7 @@ export function Breakdown() {
                   windows={itemWindows}
                   accent={chapter.accent}
                   span={visualSpan}
-                  progress={bodyProgress}
+                  progress={progress}
                   disabled={!!reduce}
                   activeIndex={activeIndex}
                   onHover={onHover}
@@ -653,34 +658,21 @@ export function Breakdown() {
             return (
               <ChapterFrame
                 key={chapter.title}
-                accent={chapter.accent}
+                frameRef={chapterIndex === 1 ? anatomyRef : undefined}
                 isFirst={chapterIndex === 0}
                 isExtended={chapterIndex > 0}
-                isFirstTall={chapterIndex === 0}
                 isExtraTall={chapterIndex === 1}
               >
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-x-0 top-0 h-px"
-                  style={{
-                    backgroundImage: `linear-gradient(90deg, transparent 0%, ${withAlpha(chapter.accent, 0.7)} 18%, ${withAlpha(chapter.accent, 0.18)} 82%, transparent 100%)`,
-                  }}
-                />
-                <ChapterAura
-                  accent={chapter.accent}
-                  span={span}
-                  progress={bodyProgress}
-                  disabled={!!reduce}
-                />
                 <ChapterMark
                   number={chapterIndex + 1}
                   title={chapter.title}
                   accent={chapter.accent}
                   start={chapterMarkStart}
                   end={chapterMarkEnd}
-                  progress={bodyProgress}
+                  progress={progress}
                   disabled={!!reduce}
                   isMobile={isMobile}
+                  hold={chapterIndex === 0}
                 />
                 <ChapterSideLabel
                   title={chapter.title}
@@ -688,23 +680,28 @@ export function Breakdown() {
                   start={chapterMarkStart}
                   end={chapterMarkEnd}
                   span={span}
-                  progress={bodyProgress}
+                  progress={progress}
                   disabled={!!reduce}
                 />
 
+                {chapterIndex === 0 ? (
+                  <TerpeneIndex
+                    cannabinoids={chapter.items.slice(0, 2)}
+                    terpenes={chapter.items.slice(2)}
+                    fallbackAccent={chapter.accent}
+                    disabled={!!reduce}
+                  />
+                ) : (
                 <div
                   className={cn(
                     "mt-7 grid gap-7 lg:grid-cols-[minmax(280px,1fr)_minmax(0,1.2fr)] lg:items-stretch lg:gap-10",
-                    chapterIndex === 0 && "lg:min-h-[116rem]",
-                    chapterIndex > 0 &&
-                      (chapterIndex === 1
-                        ? "lg:min-h-[120rem]"
-                        : "lg:min-h-[72rem]")
+                    chapterIndex === 1
+                      ? "lg:min-h-[120rem]"
+                      : "lg:min-h-[72rem]"
                   )}
                 >
                   <GraphicColumn
                     isExtended={chapterIndex > 0}
-                    isFirstTall={chapterIndex === 0}
                     isExtraTall={chapterIndex === 1}
                   >
                     {visual}
@@ -724,18 +721,13 @@ export function Breakdown() {
                           itemWindows[indexInChapter].start - rowLead
                         )}
                         end={itemWindows[indexInChapter].end}
-                        progress={bodyProgress}
+                        progress={progress}
                         disabled={!!reduce}
                         isActive={activeIndex === indexInChapter}
                         isDimmed={
                           activeIndex !== null && activeIndex !== indexInChapter
                         }
-                        // Chapter 1's graphic (TerpeneStackVisual) doesn't
-                        // consume activeIndex at all, so clicking a row
-                        // there does nothing to the visual — a pointer
-                        // cursor would misleadingly promise an effect the
-                        // other two chapters actually have.
-                        isInteractive={chapterIndex !== 0}
+                        isInteractive
                         onHover={() => onHover(indexInChapter)}
                         onLeave={onLeave}
                         onSelect={() => onSelect(indexInChapter)}
@@ -743,6 +735,7 @@ export function Breakdown() {
                     ))}
                   </DescriptionColumn>
                 </div>
+                )}
               </ChapterFrame>
             )
           })}
@@ -753,28 +746,23 @@ export function Breakdown() {
 }
 
 function ChapterFrame({
-  accent,
+  frameRef,
   isFirst,
   isExtended,
-  isFirstTall,
   isExtraTall,
   children,
 }: {
-  accent: string
+  frameRef?: RefObject<HTMLDivElement | null>
   isFirst: boolean
   isExtended: boolean
-  isFirstTall: boolean
   isExtraTall: boolean
   children: ReactNode
 }) {
   return (
     <div
-      style={{
-        backgroundImage: `linear-gradient(135deg, ${withAlpha(accent, 0.14)} 0%, ${withAlpha(accent, 0.04)} 22%, ${withAlpha(accent, 0)} 56%)`,
-      }}
+      ref={frameRef}
       className={cn(
-        "relative overflow-visible rounded-[1.5rem] border border-neutral-800/80 px-4 py-10 shadow-[0_0_0_1px_rgb(250_248_244_/_0.02)] sm:px-6 sm:py-12",
-        isFirstTall && "lg:min-h-[123rem] lg:py-16",
+        "relative py-10 sm:py-12",
         isExtended &&
           (isExtraTall
             ? "lg:min-h-[128rem] lg:py-16"
@@ -790,12 +778,10 @@ function ChapterFrame({
 function GraphicColumn({
   children,
   isExtended,
-  isFirstTall,
   isExtraTall,
 }: {
   children: ReactNode
   isExtended: boolean
-  isFirstTall: boolean
   isExtraTall: boolean
 }) {
   return (
@@ -806,9 +792,7 @@ function GraphicColumn({
           ? isExtraTall
             ? "lg:min-h-[104rem]"
             : "lg:min-h-[60rem]"
-          : isFirstTall
-            ? "lg:min-h-[52rem]"
-            : "lg:min-h-[32rem]"
+          : "lg:min-h-[32rem]"
       )}
     >
       <div className="lg:hidden">{children}</div>
@@ -856,36 +840,6 @@ function DescriptionColumn({
         <div className="w-full">{children}</div>
       </div>
     </div>
-  )
-}
-
-function ChapterAura({
-  accent,
-  span,
-  progress,
-  disabled,
-}: {
-  accent: string
-  span: Span
-  progress: MotionValue<number>
-  disabled: boolean
-}) {
-  const input = holdWindow(span.start, span.end, 0.12, 0.12)
-  const y = useTransform(progress, input, [-12, 0, 0, 18])
-  const x = useTransform(progress, input, ["-3%", "0%", "0%", "4%"])
-  const opacity = useTransform(progress, input, [0, 1, 1, 0.18])
-
-  return (
-    <motion.div
-      aria-hidden
-      style={disabled ? undefined : { x, y, opacity }}
-      className="pointer-events-none absolute top-10 right-[-8%] h-36 w-36 rounded-full blur-3xl sm:h-48 sm:w-48"
-    >
-      <div
-        className="h-full w-full rounded-full"
-        style={{ backgroundColor: accent, opacity: 0.12 }}
-      />
-    </motion.div>
   )
 }
 
@@ -948,154 +902,6 @@ function ChapterSideLabel({
   )
 }
 
-function TerpeneStackVisual({
-  items,
-  windows,
-  span: _span,
-  progress: _progress,
-  disabled: _disabled,
-}: {
-  items: Item[]
-  windows: Span[]
-  span: Span
-  progress: MotionValue<number>
-  disabled: boolean
-} & VisualInteraction) {
-  type Terpene = { item: Item & { pct: number }; window: Span; index: number }
-  const terpenes = items
-    .map((item, index) => ({ item, window: windows[index], index }))
-    .filter((t): t is Terpene => t.item.pct != null)
-  const popularTerpenes = [
-    "Terpinolene",
-    "Linalool",
-    "Humulene",
-    "Ocimene",
-    "Bisabolol",
-    "Nerolidol",
-  ]
-
-  return (
-    <div className="relative mx-auto w-full max-w-[24rem] sm:max-w-[26rem]">
-      <div className="relative">
-        <div
-          aria-hidden
-          className="absolute inset-x-10 top-10 bottom-8 rounded-[2rem] blur-3xl"
-        >
-          <div
-            className="h-full w-full rounded-[2rem]"
-            style={{
-              background: `linear-gradient(135deg, ${withAlpha(RGB.indica, 0.22)} 0%, ${withAlpha(
-                RGB.hybrid,
-                0.2
-              )} 48%, ${withAlpha(RGB.sativa, 0.18)} 100%)`,
-            }}
-          />
-        </div>
-        <div className="relative flex flex-col overflow-hidden rounded-[1.75rem] bg-[#0d0d0f] px-4 py-4 shadow-[0_20px_50px_rgb(0_0_0_/_0.28)] sm:px-5 sm:py-5">
-          <div
-            aria-hidden
-            className="absolute inset-x-0 top-0 h-px"
-            style={{
-              backgroundImage: `linear-gradient(90deg, transparent 0%, ${withAlpha(
-                RGB.indica,
-                0.75
-              )} 16%, ${withAlpha(RGB.hybrid, 0.75)} 54%, ${withAlpha(RGB.sativa, 0.75)} 100%)`,
-            }}
-          />
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-[0.18]"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgb(250 248 244 / 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgb(250 248 244 / 0.035) 1px, transparent 1px)",
-              backgroundSize: "28px 28px",
-            }}
-          />
-          <div className="flex items-center justify-between text-[9px] tracking-[0.28em] text-neutral-400 uppercase">
-            <span>Effects</span>
-            <span>Decode</span>
-          </div>
-          <div
-            className="pointer-events-none absolute inset-x-4 top-[3.25rem] h-px sm:inset-x-5"
-            style={{
-              backgroundImage: `linear-gradient(90deg, ${withAlpha(RGB.indica, 0.55)} 0%, ${withAlpha(
-                RGB.hybrid,
-                0.45
-              )} 52%, ${withAlpha(RGB.sativa, 0.55)} 100%)`,
-            }}
-          />
-          <div className="relative mt-7 grid gap-3">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-[1.15rem] bg-white/[0.04] px-3 py-3">
-                <span className="block text-[9px] tracking-[0.2em] text-neutral-400 uppercase">
-                  Cannabinoids
-                </span>
-                <span className="mt-1.5 block font-display text-[1.15rem] leading-none text-neutral-50">
-                  Set intensity
-                </span>
-                <span className="mt-1.5 block text-[13px] leading-relaxed text-neutral-300">
-                  THC and CBD shape the weight of the high.
-                </span>
-              </div>
-              <div className="rounded-[1.15rem] bg-white/[0.04] px-3 py-3">
-                <span className="block text-[9px] tracking-[0.2em] text-neutral-400 uppercase">
-                  Terpenes
-                </span>
-                <span className="mt-1.5 block font-display text-[1.15rem] leading-none text-neutral-50">
-                  Set character
-                </span>
-                <span className="mt-1.5 block text-[13px] leading-relaxed text-neutral-300">
-                  Aroma compounds that give each strain its smell and flavor.
-                </span>
-              </div>
-            </div>
-            <div className="rounded-[1.15rem] bg-white/[0.03] px-3 py-3">
-              <span className="block text-[9px] tracking-[0.2em] text-neutral-400 uppercase">
-                Common notes
-              </span>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {terpenes.map((terpene) => (
-                  <div
-                    key={terpene.item.title}
-                    className="flex items-center gap-2 rounded-full bg-white/[0.035] px-2.5 py-2 text-left"
-                  >
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: terpene.item.accent ?? RGB.hybrid,
-                      }}
-                    />
-                    <span className="truncate text-[13px] tracking-[0.12em] text-neutral-200 uppercase">
-                      {terpene.item.title}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="pointer-events-none mt-3 min-h-[6rem] sm:mt-4">
-        <div className="flex min-h-[6rem] w-[14rem] flex-col justify-between rounded-[1.25rem] bg-[#0d0d0f] px-3.5 py-3 shadow-[0_10px_28px_rgb(0_0_0_/_0.22)]">
-          <span className="block text-[13px] tracking-[0.22em] text-neutral-400">
-            OTHER POPULAR TERPENES
-          </span>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {popularTerpenes.map((terpene) => (
-              <span
-                key={terpene}
-                className="rounded-full bg-white/[0.04] px-2 py-1 text-[13px] tracking-[0.12em] text-neutral-300 uppercase"
-              >
-                {terpene}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /* ------------------------------------------------------------------ */
 
 /**
@@ -1117,6 +923,7 @@ function ChapterMark({
   progress,
   disabled,
   isMobile,
+  hold,
 }: {
   number: number
   title: string
@@ -1126,6 +933,8 @@ function ChapterMark({
   progress: MotionValue<number>
   disabled: boolean
   isMobile: boolean
+  /** Keep the title sharp once it has snapped in, on desktop too. */
+  hold: boolean
 }) {
   // Chapter 2 ("Plant Anatomy") has a much taller physical scroll budget
   // than the others (see GraphicColumn's isExtraTall min-height), so the
@@ -1138,38 +947,43 @@ function ChapterMark({
   const clarityEnd = start + (end - start) * (number === 1 ? 0.045 : number === 2 ? 0.05 : 0.24)
   const input = holdWindow(start, end, 0.1, number === 1 ? 0.12 : 0.18)
 
+  // Chapter 1 is a compact index now, short enough that its title is still
+  // on screen above the first rows when the recede would kick in, where a
+  // blurred heading just looks broken. `hold` gives it the mobile behavior.
+  const holds = isMobile || hold
+
   // Desktop hands the title off to ChapterSideLabel once it recedes, so
   // fading/blurring it out here reads as intentional. That handoff is
   // lg:block only — on mobile there's nothing to take over, so the same
   // recede left the title sitting dim and blurred for the rest of the
   // chapter. Simplified mobile version: snap in once, then hold at full
   // clarity instead of receding.
-  const snapInput = isMobile ? [start, snapEnd] : [start, snapEnd, input[2], input[3]]
-  const holdInput = isMobile ? [input[0], input[1]] : input
-  const opacityInput = isMobile
+  const snapInput = holds ? [start, snapEnd] : [start, snapEnd, input[2], input[3]]
+  const holdInput = holds ? [input[0], input[1]] : input
+  const opacityInput = holds
     ? [start, start + (end - start) * 0.12]
     : [start, start + (end - start) * 0.12, input[2], input[3]]
-  const blurInput = isMobile ? [start, clarityEnd] : [start, clarityEnd, input[2], input[3]]
+  const blurInput = holds ? [start, clarityEnd] : [start, clarityEnd, input[2], input[3]]
 
-  const scale = useTransform(progress, snapInput, isMobile ? [0.96, 1] : [0.96, 1, 1, 0.98])
-  const rotate = useTransform(progress, snapInput, isMobile ? [-0.8, 0] : [-0.8, 0, 0, 0.8])
-  const y = useTransform(progress, holdInput, isMobile ? [10, 0] : [10, 0, 0, -8])
+  const scale = useTransform(progress, snapInput, holds ? [0.96, 1] : [0.96, 1, 1, 0.98])
+  const rotate = useTransform(progress, snapInput, holds ? [-0.8, 0] : [-0.8, 0, 0, 0.8])
+  const y = useTransform(progress, holdInput, holds ? [10, 0] : [10, 0, 0, -8])
   const x = useTransform(
     progress,
     holdInput,
-    isMobile ? ["-1.2%", "0%"] : ["-1.2%", "0%", "0%", "1.6%"]
+    holds ? ["-1.2%", "0%"] : ["-1.2%", "0%", "0%", "1.6%"]
   )
   const opacity = useTransform(
     progress,
     opacityInput,
-    isMobile ? [0, 1] : [0, 1, 1, number === 1 ? 0.62 : 0.34]
+    holds ? [0, 1] : [0, 1, 1, number === 1 ? 0.62 : 0.34]
   )
   const blur = useTransform(
     progress,
     blurInput,
-    isMobile ? ["blur(8px)", "blur(0px)"] : ["blur(8px)", "blur(0px)", "blur(0px)", "blur(4px)"]
+    holds ? ["blur(8px)", "blur(0px)"] : ["blur(8px)", "blur(0px)", "blur(0px)", "blur(4px)"]
   )
-  const ruleScale = useTransform(progress, holdInput, isMobile ? [0, 1] : [0, 1, 1, 0])
+  const ruleScale = useTransform(progress, holdInput, holds ? [0, 1] : [0, 1, 1, 0])
 
   const label = (
     <div>
