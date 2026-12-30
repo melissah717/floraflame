@@ -35,7 +35,10 @@ import {
 } from "lucide-react"
 import { RGB } from "@/lib/spectrum"
 import { cn } from "@/lib/utils"
-import { TerpeneIndex } from "@/components/sections/terpene-index"
+import {
+  TerpeneIndex,
+  type LeafStrain,
+} from "@/components/sections/terpene-index"
 
 /**
  * "Know What You're Smoking" — one continuous scrollytelling infographic,
@@ -45,10 +48,10 @@ import { TerpeneIndex } from "@/components/sections/terpene-index"
  * advances. Content is fixed/educational, not per-batch data.
  *
  * Two chapters, each its own "flash sheet" catalog page:
- *   1. Cannabinoids & Terpenes — a full-width type index (terpene-index.tsx),
- *      which runs on its own per-row scroll and takes no part in the beats
- *      below. Its items stay in CHAPTERS so chapter 2's beat timings, which
- *      are counted across the whole list, do not shift.
+ *   1. Cannabinoids & Terpenes — plain prose plus the farm's own strain
+ *      photos (terpene-index.tsx). It takes no part in the beats below.
+ *      Its items stay in CHAPTERS because the beat count runs across the
+ *      whole list.
  *   2. Plant Anatomy           — a bud photo that zooms to each part
  * (A third, "How You Take It", was removed. ConsumptionVisual and the
  * `stat` item field it used are still here, unused, in case it returns.)
@@ -92,8 +95,6 @@ type Item = {
   body: string
   icon: LucideIcon
   accent?: string
-  /** Aroma words set beside the name in the chapter 1 type index. */
-  notes?: string[]
   /** Terpene wheel share, chapter 1 only — shares among wheel items sum to 100. */
   pct?: number
   /** Onset/duration comparison bars, chapter 3 only. */
@@ -124,8 +125,7 @@ const CHAPTERS: Chapter[] = [
       {
         n: "03",
         title: "Myrcene",
-        notes: ["Musky", "Earthy", "Fruity"],
-        body: "One of the most common cannabis terpenes, often associated with heavier aromatic profiles.",
+        body: "Musky, earthy, and lightly fruity. One of the most common cannabis terpenes, often associated with heavier aromatic profiles.",
         icon: Leaf,
         accent: RGB.slate,
         pct: 35,
@@ -133,8 +133,7 @@ const CHAPTERS: Chapter[] = [
       {
         n: "04",
         title: "Caryophyllene",
-        notes: ["Spicy", "Woody", "Peppery"],
-        body: "Also found in black pepper and cloves, which is where that warm bite in the aroma comes from.",
+        body: "Spicy, woody, and peppery. Also found in black pepper and cloves, which is where that warm bite in the aroma comes from.",
         icon: Zap,
         accent: RGB.red,
         pct: 25,
@@ -142,8 +141,7 @@ const CHAPTERS: Chapter[] = [
       {
         n: "05",
         title: "Limonene",
-        notes: ["Citrus", "Lemon", "Orange"],
-        body: "A sweeter flavor impression. Common in brighter, fruitier cultivars.",
+        body: "Citrus-forward, lemon-orange aroma with a sweeter flavor impression. Common in brighter, fruitier cultivars.",
         icon: Citrus,
         accent: RGB.hybrid,
         pct: 22,
@@ -151,8 +149,7 @@ const CHAPTERS: Chapter[] = [
       {
         n: "06",
         title: "Pinene",
-        notes: ["Piney", "Resinous", "Woody"],
-        body: "One of the better-known conifer-like terpenes in cannabis.",
+        body: "Piney and resinous with a sharp, woody edge. One of the better-known conifer-like terpenes in cannabis.",
         icon: TreePine,
         accent: RGB.sativa,
         pct: 18,
@@ -160,48 +157,42 @@ const CHAPTERS: Chapter[] = [
       {
         n: "07",
         title: "Linalool",
-        notes: ["Floral", "Lavender", "Spicy"],
-        body: "The same aromatic found in lavender and many flowering herbs.",
+        body: "Floral and lavender-like with a lightly spicy finish. The same aromatic found in lavender and many flowering herbs.",
         icon: Flower2,
         accent: RGB.indica,
       },
       {
         n: "08",
         title: "Humulene",
-        notes: ["Earthy", "Woody", "Hoppy"],
-        body: "A sesquiterpene also found in hops, where it gives beer some of its herbal edge.",
+        body: "Earthy, woody, and slightly hoppy-bitter. A sesquiterpene also found in hops, where it gives beer some of its herbal edge.",
         icon: Leaf,
         accent: RGB.slate,
       },
       {
         n: "09",
         title: "Terpinolene",
-        notes: ["Floral", "Herbal", "Citrusy"],
-        body: "A mildly bitter edge. Less common in cannabis than the big headliners.",
+        body: "Floral, herbal, and citrusy with a mildly bitter edge. Less common in cannabis than the big headliners.",
         icon: Cloud,
         accent: RGB.indica,
       },
       {
         n: "10",
         title: "Ocimene",
-        notes: ["Sweet", "Herbal", "Fruity"],
-        body: "Part of the brighter green side of cannabis aroma chemistry.",
+        body: "Sweet, herbal, and slightly fruity-woody. Part of the brighter green side of cannabis aroma chemistry.",
         icon: Feather,
         accent: RGB.hybrid,
       },
       {
         n: "11",
         title: "Bisabolol",
-        notes: ["Sweet", "Floral", "Soft"],
-        body: "A soft, mildly bitter flavor impression. Also known from chamomile-like aromatics.",
+        body: "Sweet and floral with a soft, mildly bitter flavor impression. Also known from chamomile-like aromatics.",
         icon: Droplet,
         accent: RGB.indica,
       },
       {
         n: "12",
         title: "Nerolidol",
-        notes: ["Woody", "Citrusy", "Bitter"],
-        body: "A subtle bitter finish. Also found in jasmine, ginger, and tea tree.",
+        body: "Woody and citrusy with a subtle bitter finish. Also found in jasmine, ginger, and tea tree.",
         icon: TreePine,
         accent: RGB.slate,
       },
@@ -345,7 +336,7 @@ const GUTTER = "px-5 sm:px-8 lg:px-14"
 
 type ActiveKey = { chapter: number; index: number } | null
 
-export function Breakdown() {
+export function Breakdown({ strains = [] }: { strains?: LeafStrain[] }) {
   const headRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion()
@@ -688,8 +679,7 @@ export function Breakdown() {
                   <TerpeneIndex
                     cannabinoids={chapter.items.slice(0, 2)}
                     terpenes={chapter.items.slice(2)}
-                    fallbackAccent={chapter.accent}
-                    disabled={!!reduce}
+                    strains={strains}
                   />
                 ) : (
                 <div
